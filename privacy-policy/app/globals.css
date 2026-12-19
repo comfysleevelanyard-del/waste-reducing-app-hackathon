@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.privacy-policy {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.privacy-policy [data-custom-class="body"],
+.privacy-policy [data-custom-class="body"] * {
+  background: transparent !important;
+}
+
+.privacy-policy [data-custom-class="title"],
+.privacy-policy [data-custom-class="title"] * {
+  color: #000000 !important;
+  font-family: Arial !important;
+  font-size: 26px !important;
+}
+
+.privacy-policy [data-custom-class="subtitle"],
+.privacy-policy [data-custom-class="subtitle"] * {
+  color: #595959 !important;
+  font-family: Arial !important;
+  font-size: 14px !important;
+}
+
+.privacy-policy [data-custom-class="heading_1"],
+.privacy-policy [data-custom-class="heading_1"] * {
+  color: #000000 !important;
+  font-family: Arial !important;
+  font-size: 19px !important;
+}
+
+.privacy-policy [data-custom-class="heading_2"],
+.privacy-policy [data-custom-class="heading_2"] * {
+  color: #000000 !important;
+  font-family: Arial !important;
+  font-size: 17px !important;
+}
+
+.privacy-policy [data-custom-class="body_text"],
+.privacy-policy [data-custom-class="body_text"] * {
+  color: #595959 !important;
+  font-family: Arial !important;
+  font-size: 14px !important;
+}
+
+.privacy-policy [data-custom-class="link"],
+.privacy-policy [data-custom-class="link"] * {
+  color: #3030f1 !important;
+  font-family: Arial !important;
+  font-size: 14px !important;
+  word-break: break-word !important;
+}
+
+.privacy-policy ul {
+  list-style-type: square;
+}
+
+.privacy-policy ul > li > ul {
+  list-style-type: circle;
+}
+
+.privacy-policy ul > li > ul > li > ul {
+  list-style-type: square;
+}
+
+.privacy-policy ol li {
+  font-family: Arial, sans-serif;
+}
+
+@media (max-width: 600px) {
+  .privacy-policy {
+    padding: 32px 16px;
+  }
+}
