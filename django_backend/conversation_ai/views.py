@@ -30,11 +30,15 @@ logger = logging.getLogger(__name__)
 
 
 def _ollama_reply_chunks(conversation):
+    messages = [
+        {"role": msg.role, "content": msg.content}
+        for msg in conversation.messages.order_by("created_at")
+    ]
     stream = client.chat.completions.create(
-            model="gpt-6-luna",
-            messages=conversation,
-            stream=True,
-        )
+        model="gpt-6-luna",
+        messages=messages,
+        stream=True,
+    )
     for chunk in stream:
         if chunk.choices and chunk.choices[0].delta.content:
             yield chunk.choices[0].delta.content
@@ -58,7 +62,7 @@ def _stream_ollama_reply(conversation, project_id=None):
             for content in _ollama_reply_chunks(conversation):
                 reply_parts.append(content)
                 yield f"data: {json.dumps({'content': content})}\n\n"
-        except (OpenAIError):
+        except OpenAIError:
             logger.exception("OpenAi failed while streaming a conversation reply")
             yield (
                 "data: "
@@ -82,12 +86,13 @@ def _stream_ollama_reply(conversation, project_id=None):
 def _collect_ollama_reply(conversation):
     try:
         reply_parts = list(_ollama_reply_chunks(conversation))
-    except (OpenAIError):
+    except OpenAIError:
         logger.exception("OpenAi failed while generating a conversation reply")
         return None
 
     _save_assistant_reply(conversation, reply_parts)
     return "".join(reply_parts)
+
 
 WASTE_CLASSES = (
     "batteries",
@@ -221,9 +226,7 @@ def continue_conversation(request):
     clean_data = data.validated_data
     try:
         user = User.objects.get(userId=payload.get("userId"))
-        conversation = models.Conversation.objects.get(
-            id=payload.get("conversationId")
-        )
+        conversation = models.Conversation.objects.get(id=payload.get("conversationId"))
     except (User.DoesNotExist, models.Conversation.DoesNotExist):
         return Response({"error": "Conversation not found."}, status=404)
 
