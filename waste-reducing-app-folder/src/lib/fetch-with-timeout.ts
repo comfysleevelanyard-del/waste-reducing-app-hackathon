@@ -1,4 +1,4 @@
-export const API_REQUEST_TIMEOUT_MS = 300000;
+export const API_REQUEST_TIMEOUT_MS = 100000000;
 
 export async function fetchWithTimeout(
   input: RequestInfo | URL,
