@@ -92,7 +92,9 @@ def get_converstaion_by_id(request):
 
     conversation = project.conversation
     messages = (
-        Message.objects.filter(conversation=conversation)
+        Message.objects.filter(conversation=conversation).order_by(
+            "created_at", "pk"
+        )
         if conversation
         else Message.objects.none()
     )

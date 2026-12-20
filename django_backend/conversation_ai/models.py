@@ -6,6 +6,7 @@ class Message(models.Model):
   id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
   role = models.CharField()
   content = models.CharField()
+  created_at = models.DateTimeField(auto_now_add=True)
   conversation = models.ForeignKey(
     "Conversation",
     on_delete=models.CASCADE,

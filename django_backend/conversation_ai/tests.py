@@ -1,3 +1,4 @@
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -5,6 +6,7 @@ import jwt
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.utils import timezone
 from PIL import Image as PillowImage
 from rest_framework.test import APITestCase
 
@@ -44,12 +46,21 @@ class OpenAIReplyTests(TestCase):
     def test_requests_a_normal_response_with_assistant_history(self, mock_openai):
         user = User.objects.create(userId="user-1", userEmail="user@example.com")
         conversation = Conversation.objects.create(user=user)
-        Message.objects.create(conversation=conversation, role="user", content="Hello")
-        Message.objects.create(
+        assistant_message = Message.objects.create(
             conversation=conversation,
             role="system",
             content="Hi there.",
         )
+        user_message = Message.objects.create(
+            conversation=conversation,
+            role="user",
+            content="Hello",
+        )
+        now = timezone.now()
+        Message.objects.filter(pk=user_message.pk).update(
+            created_at=now - timedelta(seconds=1)
+        )
+        Message.objects.filter(pk=assistant_message.pk).update(created_at=now)
         client = mock_openai.return_value.__enter__.return_value
         client.responses.create.return_value.output_text = "How can I help?"
 

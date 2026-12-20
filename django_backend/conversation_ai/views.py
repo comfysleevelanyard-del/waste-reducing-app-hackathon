@@ -26,7 +26,9 @@ def _openai_reply(conversation):
             "role": "assistant" if message["role"] == "system" else message["role"],
             "content": message["content"],
         }
-        for message in conversation.thread.all().values("role", "content")
+        for message in conversation.thread.order_by("created_at", "pk").values(
+            "role", "content"
+        )
     ]
 
     with OpenAI(timeout=60.0) as client:
