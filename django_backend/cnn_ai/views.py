@@ -34,7 +34,11 @@ def get_projects_for_user(request):
     if not token:
         return Response({"error": "Missing UserJWT header"}, status=400)
 
-    parsed_token = parse_jwt(token)
+    try:
+        parsed_token = parse_jwt(token)
+    except ValueError:
+        return Response({"error": "Invalid or expired UserJWT"}, status=401)
+
     user_id = parsed_token.get("userId")
 
     user = User.objects.get(userId=user_id)
@@ -67,7 +71,11 @@ def get_converstaion_by_id(request):
     if not isinstance(data, dict):
         return Response({"error": "Expected JSON body with project id"}, status=400)
 
-    parsed_token = parse_jwt(token)
+    try:
+        parsed_token = parse_jwt(token)
+    except ValueError:
+        return Response({"error": "Invalid or expired UserJWT"}, status=401)
+
     user_id = parsed_token.get("userId")
 
     user = User.objects.get(userId=user_id)

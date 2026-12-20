@@ -1,5 +1,10 @@
-import { continueConversationRequest, getConversations } from "@/lib/functions";
 import {
+  continueConversationRequest,
+  getConversations,
+  type Conversation,
+} from "@/lib/functions";
+import {
+  Alert,
   ActivityIndicator,
   Image,
   Pressable,
@@ -12,36 +17,40 @@ import { authClient } from "@/lib/auth-client";
 import { useEffect, useState } from "react";
 import { AppText } from "../../../text";
 
-type message = {
-  id: string;
-  message: string;
-  role: string;
-};
-
-type conversation = {
-  id: string;
-  conversationId: string;
-  image: string;
-  messages: message[];
-  prediction: string;
-};
-
 const ConversationComponent = ({ id }: { id: string }) => {
-  const [conversations, setConversations] = useState<conversation | null>(null);
+  const [conversations, setConversations] = useState<Conversation | null>(null);
   const [content, setContent] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    let isActive = true;
+
     async function run() {
-      const cookie = await authClient.getCookie();
-      setConversations(await getConversations(cookie, id));
+      setLoadError(null);
+      try {
+        const cookie = await authClient.getCookie();
+        const result = await getConversations(cookie, id);
+        if (isActive) setConversations(result);
+      } catch (error) {
+        if (isActive) {
+          setLoadError(
+            error instanceof Error ? error.message : "Please try again.",
+          );
+        }
+      }
     }
-    run();
-  }, [id]);
+
+    void run();
+    return () => {
+      isActive = false;
+    };
+  }, [id, retryCount]);
 
   const onSubmitNewMessage = async () => {
     const message = content.trim();
-    if (!conversations || !message || isSending) return;
+    if (!conversations?.conversationId || !message || isSending) return;
 
     setIsSending(true);
     try {
@@ -54,7 +63,10 @@ const ConversationComponent = ({ id }: { id: string }) => {
       setContent("");
       setConversations(await getConversations(cookie, id));
     } catch (error) {
-      console.error("Failed to send message:", error);
+      Alert.alert(
+        "Could not send message",
+        error instanceof Error ? error.message : "Please try again.",
+      );
     } finally {
       setIsSending(false);
     }
@@ -63,8 +75,25 @@ const ConversationComponent = ({ id }: { id: string }) => {
   if (!conversations) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color="#526738" />
-        <AppText style={styles.loadingText}>Loading conversation...</AppText>
+        {loadError ? (
+          <>
+            <AppText style={styles.loadingText}>
+              Could not load conversation: {loadError}
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setRetryCount((count) => count + 1)}
+              style={styles.sendButton}
+            >
+              <AppText style={styles.sendText}>Try again</AppText>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <ActivityIndicator color="#526738" />
+            <AppText style={styles.loadingText}>Loading conversation...</AppText>
+          </>
+        )}
       </View>
     );
   }
