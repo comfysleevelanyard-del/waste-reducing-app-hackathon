@@ -20,7 +20,7 @@ from rest_framework.response import Response
 from django.conf import settings
 import jwt
 import os
-from openai import OpenAI
+from openai import OpenAI, OpenAIError
 
 client = OpenAI(
     api_key=os.getenv("OPENAI_API_KEY"),
@@ -58,8 +58,8 @@ def _stream_ollama_reply(conversation, project_id=None):
             for content in _ollama_reply_chunks(conversation):
                 reply_parts.append(content)
                 yield f"data: {json.dumps({'content': content})}\n\n"
-        except (RequestError, ResponseError):
-            logger.exception("Ollama failed while streaming a conversation reply")
+        except (OpenAIError):
+            logger.exception("OpenAi failed while streaming a conversation reply")
             yield (
                 "data: "
                 + json.dumps({"error": "Could not generate an assistant response."})
@@ -82,8 +82,8 @@ def _stream_ollama_reply(conversation, project_id=None):
 def _collect_ollama_reply(conversation):
     try:
         reply_parts = list(_ollama_reply_chunks(conversation))
-    except (RequestError, ResponseError):
-        logger.exception("Ollama failed while generating a conversation reply")
+    except (OpenAIError):
+        logger.exception("OpenAi failed while generating a conversation reply")
         return None
 
     _save_assistant_reply(conversation, reply_parts)
