@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 def _ollama_reply_chunks(conversation):
     messages = [
         {"role": msg.role, "content": msg.content}
-        for msg in conversation.messages.order_by("created_at")
+        for msg in conversation.messages.all()
     ]
     stream = client.chat.completions.create(
         model="gpt-6-luna",
