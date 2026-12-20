@@ -14,13 +14,15 @@ dependencies = [
     "djangorestframework>=3.18.3",
     "gunicorn>=23.0.0",
     "keras>=3.16.0",
+    "modal>=1.7.1",
     "ollama>=0.6.5",
     "pillow>=13.0.0",
     "psycopg2-binary>=2.9.13",
     "pyjwt>=2.15.1",
     "python-dotenv>=1.2.4",
     "tensorflow>=2.18.0; sys_platform == 'darwin'",
-    "tensorflow-cpu>=2.18.0; sys_platform == 'linux'",]
+    "tensorflow-cpu>=2.18.0; sys_platform == 'linux'",
+]
 
 [project.scripts]
 django-backend = "django_backend:main"
