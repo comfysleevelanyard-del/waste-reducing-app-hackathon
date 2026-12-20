@@ -20,22 +20,24 @@ from rest_framework.response import Response
 from django.conf import settings
 import jwt
 import os
-from ollama import Client, RequestError, ResponseError
+from openai import OpenAI
 
-ollama_client = Client(host=os.getenv("OLLAMA_HOST"))
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    timeout=60.0,
+)
 logger = logging.getLogger(__name__)
 
 
 def _ollama_reply_chunks(conversation):
-    response_stream = ollama_client.chat(
-        model="qwen2.5:0.5b",
-        messages=list(conversation.thread.all().values("role", "content")),
-        stream=True,
-    )
-    for chunk in response_stream:
-        content = chunk.message.content
-        if content:
-            yield content
+    stream = client.chat.completions.create(
+            model="gpt-6-luna",
+            messages=conversation,
+            stream=True,
+        )
+    for chunk in stream:
+        if chunk.choices and chunk.choices[0].delta.content:
+            yield chunk.choices[0].delta.content
 
 
 def _save_assistant_reply(conversation, reply_parts):
