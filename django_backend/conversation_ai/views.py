@@ -30,13 +30,9 @@ logger = logging.getLogger(__name__)
 
 
 def _ollama_reply_chunks(conversation):
-    messages = [
-        {"role": msg.role, "content": msg.content}
-        for msg in conversation.messages.all()
-    ]
     stream = client.chat.completions.create(
         model="gpt-6-luna",
-        messages=messages,
+        messages=conversation,
         stream=True,
     )
     for chunk in stream:
@@ -182,7 +178,7 @@ def create_conversation(request):
     prediction = predict_image(clean_data["image"])
     with transaction.atomic():
         conversation = models.Conversation.objects.create(user=user)
-        models.Message.objects.create(
+        message = models.Message.objects.create(
             conversation=conversation,
             role=clean_data["role"],
             content=f"How do you dispose of {" ".join(prediction.split("_"))}",
@@ -194,9 +190,9 @@ def create_conversation(request):
             conversation=conversation,
             user=user,
         )
-
     if request.accepted_media_type == "text/event-stream":
-        return _stream_ollama_reply(conversation, project_id=str(project.id))
+        messages = [{"content": msg.content, "role": msg.role} for msg in [message]]
+        return _stream_ollama_reply(messages, project_id=str(project.id))
 
     reply = _collect_ollama_reply(conversation)
     if reply is None:
@@ -233,16 +229,17 @@ def continue_conversation(request):
     if user.id != conversation.user_id:
         return Response({"error": "Authentication Failed"}, status=403)
 
-    models.Message.objects.create(
+    new_message = models.Message.objects.create(
         conversation=conversation,
         role=clean_data.get("role"),
         content=clean_data.get("content"),
     )
+    messages = models.Message.objects.filter(conversation=conversation)
 
     if request.accepted_media_type == "text/event-stream":
         return _stream_ollama_reply(conversation)
 
-    reply = _collect_ollama_reply(conversation)
+    reply = _collect_ollama_reply([messages, new_message])
     if reply is None:
         return Response(
             {"error": "Could not generate an assistant response."},
