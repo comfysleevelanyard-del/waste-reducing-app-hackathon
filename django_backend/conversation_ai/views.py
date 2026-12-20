@@ -31,7 +31,7 @@ def _openai_reply(conversation):
         )
     ]
 
-    with OpenAI(timeout=60.0) as client:
+    with OpenAI(timeout=300.0) as client:
         response = client.responses.create(
             model="gpt-6-luna",
             input=messages,
