@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 def _ollama_reply_chunks(conversation):
     response_stream = ollama_client.chat(
-        model="tinyllama",
+        model="qwen2.5:0.5b",
         messages=list(conversation.thread.all().values("role", "content")),
         stream=True,
     )
