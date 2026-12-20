@@ -2,7 +2,7 @@ import { authClient } from "@/lib/auth-client";
 import { router } from "expo-router";
 import { ScrollView, View, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
-import { AppText } from "../../../text";
+import { AppText } from "../text";
 
 const AccountComponent = () => {
   const { data: session } = authClient.useSession();

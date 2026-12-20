@@ -11,8 +11,9 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { AppText } from "../../../text";
+import { AppText } from "../../components/text";
 import { router } from "expo-router";
+import { API_REQUEST_TIMEOUT_MS } from "@/lib/fetch-with-timeout";
 
 async function fetchProjects() {
   const cookie = await authClient.getCookie();
@@ -23,6 +24,7 @@ async function fetchProjects() {
       headers: {
         UserJWT: (await createUserIdJWT(cookie))!,
       },
+      timeout: API_REQUEST_TIMEOUT_MS,
     },
   );
   return response.data;

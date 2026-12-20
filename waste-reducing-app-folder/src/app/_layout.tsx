@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { authClient } from "@/lib/auth-client";
-import { AppText } from "../../text";
+import { AppText } from "../components/text";
 import * as SplashScreen from "expo-splash-screen";
 
 const CustomTheme = {

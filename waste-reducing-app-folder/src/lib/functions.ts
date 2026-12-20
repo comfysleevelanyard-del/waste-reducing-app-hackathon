@@ -2,6 +2,7 @@
 
 import { auth } from "./auth";
 import * as jose from "jose";
+import { fetchWithTimeout } from "./fetch-with-timeout";
 
 export type Conversation = {
   id: string;
@@ -85,7 +86,7 @@ export async function createConversationRequest(
   formData: FormData,
 ): Promise<string> {
   const userJWT = await createUserIdJWT(cookie);
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${process.env.EXPO_PUBLIC_API_URL}/conversation/create/`,
     {
       method: "POST",
@@ -130,7 +131,7 @@ export async function continueConversationRequest(
     .setExpirationTime("15m")
     .sign(new TextEncoder().encode(process.env.JWT_SECRET));
 
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${process.env.EXPO_PUBLIC_API_URL}/conversation/continue/`,
     {
       method: "POST",
@@ -165,14 +166,17 @@ export async function getConversations(cookie: string, id: string) {
     .setExpirationTime("15m")
     .sign(new TextEncoder().encode(process.env.JWT_SECRET));
 
-  const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/cnn/id/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      UserJWT: await jwt,
+  const response = await fetchWithTimeout(
+    `${process.env.EXPO_PUBLIC_API_URL}/cnn/id/`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        UserJWT: await jwt,
+      },
+      body: JSON.stringify({ id }),
     },
-    body: JSON.stringify({ id }),
-  });
+  );
 
   const data = await readJsonResponse(response);
   if (!isConversation(data)) {

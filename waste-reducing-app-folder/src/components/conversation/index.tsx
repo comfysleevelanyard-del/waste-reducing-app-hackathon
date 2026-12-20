@@ -15,7 +15,7 @@ import {
 import Markdown from "react-native-markdown-display";
 import { authClient } from "@/lib/auth-client";
 import { useEffect, useState } from "react";
-import { AppText } from "../../../text";
+import { AppText } from "../text";
 
 const ConversationComponent = ({ id }: { id: string }) => {
   const [conversations, setConversations] = useState<Conversation | null>(null);
@@ -91,7 +91,9 @@ const ConversationComponent = ({ id }: { id: string }) => {
         ) : (
           <>
             <ActivityIndicator color="#526738" />
-            <AppText style={styles.loadingText}>Loading conversation...</AppText>
+            <AppText style={styles.loadingText}>
+              Loading conversation...
+            </AppText>
           </>
         )}
       </View>

@@ -4,7 +4,7 @@ import { authClient } from "@/lib/auth-client";
 import { useState } from "react";
 import { Link, router } from "expo-router";
 import Toast from "react-native-toast-message";
-import { AppText } from "../../../text";
+import { AppText } from "../text";
 
 const LoginComponent = () => {
   const [email, setEmail] = useState("");

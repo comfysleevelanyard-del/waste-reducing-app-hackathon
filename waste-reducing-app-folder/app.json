@@ -48,6 +48,12 @@
           }
         }
       ],
+       [
+        "expo-dev-client",
+        {
+          "toolsButton": false
+        }
+      ],
       "expo-web-browser",
       "expo-font"
     ],

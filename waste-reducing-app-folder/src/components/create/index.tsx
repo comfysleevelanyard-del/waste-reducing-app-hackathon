@@ -14,8 +14,9 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { authClient } from "@/lib/auth-client";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { createConversationRequest } from "@/lib/functions";
-import { AppText } from "../../../text";
+import { AppText } from "../text";
 
 const CreateAConversationComponent = () => {
   const [selectedImage, setSelectedImage] =
@@ -66,7 +67,7 @@ const CreateAConversationComponent = () => {
       );
 
       if (Platform.OS === "web") {
-        const imageResponse = await fetch(compressedImage.uri);
+        const imageResponse = await fetchWithTimeout(compressedImage.uri);
         formData.append("image", await imageResponse.blob(), "item.jpg");
       } else {
         formData.append("image", new File(compressedImage.uri), "item.jpg");

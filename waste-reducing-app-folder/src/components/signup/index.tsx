@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Link, router } from "expo-router";
 import Toast from "react-native-toast-message";
 import axios from "axios";
-import { AppText } from "../../../text";
+import { AppText } from "../text";
+import { API_REQUEST_TIMEOUT_MS } from "@/lib/fetch-with-timeout";
 
 const SignupComponent = () => {
   const [email, setEmail] = useState("");
@@ -31,13 +32,14 @@ const SignupComponent = () => {
                 id: userId,
                 email,
               },
+              { timeout: API_REQUEST_TIMEOUT_MS },
             );
             console.log("User creation response:", response.data);
           },
         },
       );
       if (response.error) {
-        console.error(response.error)
+        console.error(response.error);
         Toast.show({
           type: "error",
           text1: response.error.message || "Signup failed",
