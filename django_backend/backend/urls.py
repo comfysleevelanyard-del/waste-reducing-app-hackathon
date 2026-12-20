@@ -17,10 +17,10 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
-from django.http import HttpResponse, request
+from django.http import JsonResponse
 
 urlpatterns = [
-    path("/", lambda request: HttpResponse({"message": "ok"})),
+    path("", lambda request: JsonResponse({"message": "ok"})),
     path("admin/", admin.site.urls),
     path("api/", include("rest_framework.urls")),
     path("conversation/", include("conversation_ai.urls")),
