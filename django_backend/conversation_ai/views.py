@@ -11,7 +11,6 @@ from rest_framework.decorators import api_view
 from . import serializers
 from user.models import User
 from cnn_ai.models import Image, Project
-import ollama
 from rest_framework.response import Response
 from django.conf import settings
 import jwt
@@ -120,7 +119,7 @@ def create_conversation(request):
             user=user,
         )
 
-    response = ollama.chat(
+    response = ollama_client.chat(
         model="llama3.2",
         messages=list(conversation.thread.all().values("role", "content")),
     )
@@ -150,7 +149,7 @@ def continue_conversation(request):
             content=clean_data.get("content"),
         )
 
-        response = ollama.chat(
+        response = ollama_client.chat(
             model="llama3.2",
             messages=list(conversation.thread.all().values("role", "content")),
         )
