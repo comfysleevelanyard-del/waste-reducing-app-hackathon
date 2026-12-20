@@ -1,5 +1,4 @@
 import builtins
-import json
 import logging
 from functools import lru_cache
 from io import BytesIO
@@ -8,86 +7,35 @@ from pathlib import Path
 import keras
 import numpy as np
 from django.db import transaction
-from django.http import StreamingHttpResponse
 from . import models
-from rest_framework.decorators import api_view, renderer_classes
-from rest_framework.renderers import JSONRenderer
+from rest_framework.decorators import api_view
 from . import serializers
-from .renderers import ServerSentEventRenderer
 from user.models import User
 from cnn_ai.models import Image, Project
 from rest_framework.response import Response
 from django.conf import settings
 import jwt
-import os
 from openai import OpenAI, OpenAIError
 
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY"),
-    timeout=60.0,
-)
 logger = logging.getLogger(__name__)
 
 
-def _ollama_reply_chunks(conversation):
-    stream = client.chat.completions.create(
-        model="gpt-6-luna",
-        messages=conversation,
-        stream=True,
-    )
-    for chunk in stream:
-        if chunk.choices and chunk.choices[0].delta.content:
-            yield chunk.choices[0].delta.content
+def _openai_reply(conversation):
+    messages = [
+        {
+            "role": "assistant" if message["role"] == "system" else message["role"],
+            "content": message["content"],
+        }
+        for message in conversation.thread.all().values("role", "content")
+    ]
 
-
-def _save_assistant_reply(conversation, reply_parts):
-    return models.Message.objects.create(
-        conversation=conversation,
-        role="system",
-        content="".join(reply_parts),
-    )
-
-
-def _stream_ollama_reply(conversation, project_id=None):
-    def events():
-        if project_id is not None:
-            yield f"data: {json.dumps({'projectId': project_id})}\n\n"
-
-        reply_parts = []
-        try:
-            for content in _ollama_reply_chunks(conversation):
-                reply_parts.append(content)
-                yield f"data: {json.dumps({'content': content})}\n\n"
-        except OpenAIError:
-            logger.exception("OpenAi failed while streaming a conversation reply")
-            yield (
-                "data: "
-                + json.dumps({"error": "Could not generate an assistant response."})
-                + "\n\n"
-            )
-            return
-
-        _save_assistant_reply(conversation, reply_parts)
-        yield "data: [DONE]\n\n"
-
-    response = StreamingHttpResponse(
-        events(),
-        content_type="text/event-stream; charset=utf-8",
-    )
-    response["Cache-Control"] = "no-cache"
-    response["X-Accel-Buffering"] = "no"
-    return response
-
-
-def _collect_ollama_reply(conversation):
-    try:
-        reply_parts = list(_ollama_reply_chunks(conversation))
-    except OpenAIError:
-        logger.exception("OpenAi failed while generating a conversation reply")
-        return None
-
-    _save_assistant_reply(conversation, reply_parts)
-    return "".join(reply_parts)
+    with OpenAI(timeout=60.0) as client:
+        response = client.responses.create(
+            model="gpt-6-luna",
+            input=messages,
+            stream=False,
+        )
+    return response.output_text
 
 
 WASTE_CLASSES = (
@@ -149,7 +97,6 @@ def parse_jwt(token: str):
 
 
 @api_view(["POST"])
-@renderer_classes([JSONRenderer, ServerSentEventRenderer])
 def create_conversation(request):
     user_jwt = request.headers.get("UserJWT")
     if not user_jwt:
@@ -178,7 +125,7 @@ def create_conversation(request):
     prediction = predict_image(clean_data["image"])
     with transaction.atomic():
         conversation = models.Conversation.objects.create(user=user)
-        message = models.Message.objects.create(
+        models.Message.objects.create(
             conversation=conversation,
             role=clean_data["role"],
             content=f"How do you dispose of {" ".join(prediction.split("_"))}",
@@ -190,21 +137,24 @@ def create_conversation(request):
             conversation=conversation,
             user=user,
         )
-    if request.accepted_media_type == "text/event-stream":
-        messages = [{"content": msg.content, "role": msg.role} for msg in [message]]
-        return _stream_ollama_reply(messages, project_id=str(project.id))
 
-    reply = _collect_ollama_reply(conversation)
-    if reply is None:
+    try:
+        reply = _openai_reply(conversation)
+    except OpenAIError:
+        logger.exception("OpenAI failed while creating a conversation reply")
         return Response(
             {"error": "Could not generate an assistant response."},
             status=502,
         )
+    models.Message.objects.create(
+        conversation=conversation,
+        role="system",
+        content=reply,
+    )
     return Response({"message": reply, "id": str(project.id)})
 
 
 @api_view(["POST"])
-@renderer_classes([JSONRenderer, ServerSentEventRenderer])
 def continue_conversation(request):
     user_jwt = request.headers.get("X-Jwt-Id")
     if not user_jwt:
@@ -229,20 +179,23 @@ def continue_conversation(request):
     if user.id != conversation.user_id:
         return Response({"error": "Authentication Failed"}, status=403)
 
-    new_message = models.Message.objects.create(
+    models.Message.objects.create(
         conversation=conversation,
         role=clean_data.get("role"),
         content=clean_data.get("content"),
     )
-    messages = models.Message.objects.filter(conversation=conversation)
 
-    if request.accepted_media_type == "text/event-stream":
-        return _stream_ollama_reply(conversation)
-
-    reply = _collect_ollama_reply([messages, new_message])
-    if reply is None:
+    try:
+        reply = _openai_reply(conversation)
+    except OpenAIError:
+        logger.exception("OpenAI failed while generating a conversation reply")
         return Response(
             {"error": "Could not generate an assistant response."},
             status=502,
         )
+    models.Message.objects.create(
+        conversation=conversation,
+        role="system",
+        content=reply,
+    )
     return Response({"response": reply})
