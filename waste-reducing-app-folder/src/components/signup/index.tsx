@@ -12,6 +12,7 @@ const SignupComponent = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const { refetch: refetchSession } = authClient.useSession();
 
   const handleLogin = async () => {
     try {
@@ -59,16 +60,20 @@ const SignupComponent = () => {
           });
           return;
         } else {
-          console.log(loginRes);
+          await refetchSession();
           Toast.show({
             type: "success",
             text1: "Login successful!",
           });
-          router.push("/(tabs)");
+          router.replace("/(tabs)");
         }
       }
     } catch (e) {
       console.error("Login failed:", e);
+      Toast.show({
+        type: "error",
+        text1: e instanceof Error ? e.message : "Signup failed",
+      });
     }
   };
 

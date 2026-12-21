@@ -1,28 +1,23 @@
 (globalThis as any).__METRO_GLOBAL_PREFIX__ = "";
-
 import { betterAuth } from "better-auth";
 import { expo } from "@better-auth/expo";
 import { jwt } from "better-auth/plugins";
-import { Pool } from "pg";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { getDb, schema } from "./db";
+
+const db = getDb();
 
 export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL!,
-    max: 1,
-    ssl: { rejectUnauthorized: false },
-  }),
-  baseURL: `${process.env.EXPO_PUBLIC_BETTER_AUTH_URL}`,
+  database: drizzleAdapter(db, { provider: "pg", schema }),
+  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: [
     "wastereducingappfolder://",
     "https://tacl.expo.app",
     "https://tacl--*.expo.app",
-    ...(process.env.NODE_ENV === "development"
-      ? [
-          "exp://", // Trust any host of the exp:// scheme
-          "exp://**", // Trust all Expo URLs (wildcard matching)
-          "exp://192.168.*.*:*/**", // Trust 192.168.x.x IP range with any port and path,
-        ]
-      : []),
+    "exp://", // Trust any host of the exp:// scheme
+    "exp://**", // Trust all Expo URLs (wildcard matching)
+    "exp://192.168.*.*:*/**", // Trust 192.168.x.x IP range with any port and path,
   ],
   fetchOptions: {
     onError: (context: any) => {
@@ -38,7 +33,7 @@ export const auth = betterAuth({
         definePayload: ({ user }: { user: any }) => ({
           email: user.email,
           name: user.name,
-          userId: user.sub,
+          userId: user.id,
         }),
       },
     }),

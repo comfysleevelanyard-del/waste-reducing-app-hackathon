@@ -23,6 +23,7 @@ SplashScreen.setOptions({
 export default function RootLayout() {
   const insets = useSafeAreaInsets();
   const { data: session } = authClient.useSession();
+  console.log(session);
 
   return (
     <>

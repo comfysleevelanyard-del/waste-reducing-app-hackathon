@@ -9,6 +9,7 @@ import { AppText } from "../text";
 const LoginComponent = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const { refetch: refetchSession } = authClient.useSession();
 
   const handleLogin = async () => {
     try {
@@ -23,15 +24,19 @@ const LoginComponent = () => {
         });
         return;
       } else {
-        console.log(response.data);
+        await refetchSession();
         Toast.show({
           type: "success",
           text1: "Login successful!",
         });
-        router.push("/(tabs)");
+        router.replace("/(tabs)");
       }
     } catch (e) {
       console.error("Login failed:", e);
+      Toast.show({
+        type: "error",
+        text1: e instanceof Error ? e.message : "Login failed",
+      });
     }
   };
 
