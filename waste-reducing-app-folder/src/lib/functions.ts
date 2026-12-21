@@ -62,7 +62,10 @@ async function readJsonResponse(response: Response) {
   return data;
 }
 
-export async function createUserIdJWT(cookie: string) {
+export async function createUserIdJWT(
+  cookie: string,
+  conversationId?: string,
+) {
   const cleanCookie = cookie?.replace(/^;\s*/, "").trim();
 
   const session = await auth.api.getSession({
@@ -72,7 +75,11 @@ export async function createUserIdJWT(cookie: string) {
   const userId = session?.user?.id;
   const email = session?.user?.email;
 
-  const jwt = new jose.SignJWT({ userId, email })
+  const jwt = new jose.SignJWT({
+    userId,
+    email,
+    ...(conversationId ? { conversationId } : {}),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("15m")
@@ -81,49 +88,19 @@ export async function createUserIdJWT(cookie: string) {
   return await jwt;
 }
 
-export async function createConversationRequest(
-  cookie: string,
-  formData: FormData,
-): Promise<string> {
-  const userJWT = await createUserIdJWT(cookie);
-  const response = await fetchWithTimeout(
-    `${process.env.EXPO_PUBLIC_API_URL}/conversation/create/`,
-    {
-      method: "POST",
-      headers: { UserJWT: userJWT },
-      body: formData,
-    },
-  );
-  const data = await readJsonResponse(response);
-  if (!isRecord(data) || typeof data.id !== "string") {
-    throw new Error("Backend returned an invalid project response.");
-  }
-  return data.id;
-}
-
+// Keep the action available for clients holding an older server-action manifest.
 export async function continueConversationRequest(
   cookie: string,
   conversationId: string,
   content: string,
 ): Promise<unknown> {
-  const cleanCookie = cookie?.replace(/^;\s*/, "").trim();
-  const session = await auth.api.getSession({
-    headers: new Headers({ cookie: cleanCookie }),
-  });
-  const userId = session?.user?.id;
-  const jwt = new jose.SignJWT({ userId, conversationId })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("15m")
-    .sign(new TextEncoder().encode(process.env.JWT_SECRET));
-
   const response = await fetchWithTimeout(
     `${process.env.EXPO_PUBLIC_API_URL}/conversation/continue/`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Jwt-Id": await jwt,
+        "X-Jwt-Id": await createUserIdJWT(cookie, conversationId),
       },
       body: JSON.stringify({ role: "user", content }),
     },

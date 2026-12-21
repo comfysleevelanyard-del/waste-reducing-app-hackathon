@@ -1,5 +1,6 @@
 from datetime import timedelta
 from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import jwt
@@ -16,7 +17,7 @@ from django.test import TestCase
 from user.models import User
 
 from .models import Conversation, Message
-from .views import _openai_reply
+from .views import _openai_reply, _openai_reply_deltas
 
 
 class ConversationMessageOwnershipTests(TestCase):
@@ -73,6 +74,28 @@ class OpenAIReplyTests(TestCase):
                 {"role": "assistant", "content": "Hi there."},
             ],
             stream=False,
+        )
+
+    @patch("conversation_ai.views.OpenAI")
+    def test_requests_and_yields_openai_text_deltas(self, mock_openai):
+        user = User.objects.create(userId="user-1", userEmail="user@example.com")
+        conversation = Conversation.objects.create(user=user)
+        Message.objects.create(conversation=conversation, role="user", content="Hello")
+        client = mock_openai.return_value.__enter__.return_value
+        client.responses.create.return_value = iter(
+            [
+                SimpleNamespace(type="response.output_text.delta", delta="Hello"),
+                SimpleNamespace(type="response.output_text.delta", delta=" there"),
+                SimpleNamespace(type="response.completed"),
+            ]
+        )
+
+        self.assertEqual(list(_openai_reply_deltas(conversation)), ["Hello", " there"])
+
+        client.responses.create.assert_called_once_with(
+            model="gpt-6-luna",
+            input=[{"role": "user", "content": "Hello"}],
+            stream=True,
         )
 
 
@@ -149,6 +172,39 @@ class CreateConversationTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Conversation.objects.count(), 0)
 
+    @patch("conversation_ai.views.predict_image", return_value="glass_containers")
+    @patch(
+        "conversation_ai.views._openai_reply_deltas",
+        return_value=iter(["Try recycling ", "this item."]),
+    )
+    def test_streams_creation_reply_with_project_id(
+        self, mock_reply_deltas, mock_predict_image
+    ):
+        image_data = BytesIO()
+        PillowImage.new("RGB", (1, 1)).save(image_data, format="PNG")
+
+        response = self.client.post(
+            "/conversation/create/",
+            {
+                "role": "user",
+                "image": SimpleUploadedFile(
+                    "item.png", image_data.getvalue(), content_type="image/png"
+                ),
+            },
+            format="multipart",
+            HTTP_USERJWT=self.token,
+            HTTP_ACCEPT="text/event-stream",
+        )
+        body = b"".join(response.streaming_content).decode("utf-8")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/event-stream", response["Content-Type"])
+        self.assertIn('"projectId":', body)
+        self.assertIn('"content": "Try recycling "', body)
+        self.assertTrue(body.endswith("data: [DONE]\n\n"))
+        mock_reply_deltas.assert_called_once()
+        mock_predict_image.assert_called_once()
+
 
 @override_settings(JWT_SECRET="test-secret-for-conversation-jwt")
 class ContinueConversationTests(APITestCase):
@@ -191,3 +247,30 @@ class ContinueConversationTests(APITestCase):
         self.assertEqual(response["Content-Type"], "application/json")
         mock_openai_reply.assert_called_once_with(self.conversation)
         self.assertEqual(self.conversation.thread.count(), 3)
+
+    @patch(
+        "conversation_ai.views._openai_reply_deltas",
+        return_value=iter(["Rinse it ", "and recycle it."]),
+    )
+    def test_streams_continued_reply_and_saves_completed_message(
+        self, mock_reply_deltas
+    ):
+        response = self.client.post(
+            "/conversation/continue/",
+            {"role": "user", "content": "What about the lid?"},
+            format="json",
+            HTTP_X_JWT_ID=self.token,
+            HTTP_ACCEPT="text/event-stream",
+        )
+        body = b"".join(response.streaming_content).decode("utf-8")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/event-stream", response["Content-Type"])
+        self.assertIn('"content": "Rinse it "', body)
+        self.assertTrue(body.endswith("data: [DONE]\n\n"))
+        mock_reply_deltas.assert_called_once_with(self.conversation)
+        assistant_message = self.conversation.thread.order_by(
+            "created_at", "pk"
+        ).last()
+        self.assertEqual(assistant_message.role, "system")
+        self.assertEqual(assistant_message.content, "Rinse it and recycle it.")

@@ -1,8 +1,8 @@
 import {
-  continueConversationRequest,
   getConversations,
   type Conversation,
 } from "@/lib/functions";
+import { continueConversationStream } from "@/lib/conversation-stream";
 import {
   Alert,
   ActivityIndicator,
@@ -52,15 +52,61 @@ const ConversationComponent = ({ id }: { id: string }) => {
     const message = content.trim();
     if (!conversations?.conversationId || !message || isSending) return;
 
+    const localMessageId = `local-${Date.now()}`;
+    const assistantMessageId = `${localMessageId}-assistant`;
     setIsSending(true);
     try {
       const cookie = await authClient.getCookie();
-      await continueConversationRequest(
-        cookie,
-        conversations.conversationId,
-        message,
+      setConversations((current) =>
+        current
+          ? {
+              ...current,
+              messages: [
+                ...current.messages,
+                { id: localMessageId, message, role: "user" },
+                { id: assistantMessageId, message: "", role: "system" },
+              ],
+            }
+          : current,
       );
       setContent("");
+
+      try {
+        await continueConversationStream(
+          cookie,
+          conversations.conversationId,
+          message,
+          (chunk) => {
+            setConversations((current) =>
+              current
+                ? {
+                    ...current,
+                    messages: current.messages.map((item) =>
+                      item.id === assistantMessageId
+                        ? { ...item, message: item.message + chunk }
+                        : item,
+                    ),
+                  }
+                : current,
+            );
+          },
+        );
+      } catch (error) {
+        setConversations((current) =>
+          current
+            ? {
+                ...current,
+                messages: current.messages.filter(
+                  (item) =>
+                    item.id !== assistantMessageId &&
+                    item.id !== localMessageId,
+                ),
+              }
+            : current,
+        );
+        setContent(message);
+        throw error;
+      }
       setConversations(await getConversations(cookie, id));
     } catch (error) {
       Alert.alert(
