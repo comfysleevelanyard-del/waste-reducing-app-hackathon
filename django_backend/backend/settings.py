@@ -13,7 +13,6 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 import os
 from dotenv import load_dotenv
-from corsheaders.defaults import default_headers
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -50,15 +49,7 @@ DEBUG = False
 
 ALLOWED_HOSTS = ["*"]
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://localhost:8000",
-    "http://localhost:8081",
-]
-if os.getenv("EXPO_WEB_ORIGIN"):
-    CORS_ALLOWED_ORIGINS.append(os.environ["EXPO_WEB_ORIGIN"])
-
-CORS_ALLOW_HEADERS = [*default_headers, "userjwt", "x-jwt-id"]
+CORS_ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:8000"]
 
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:3000",

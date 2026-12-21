@@ -15,14 +15,13 @@ import {
 import { router } from "expo-router";
 import { authClient } from "@/lib/auth-client";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
-import { createConversationStream } from "@/lib/conversation-stream";
+import { createConversationRequest } from "@/lib/functions";
 import { AppText } from "../text";
 
 const CreateAConversationComponent = () => {
   const [selectedImage, setSelectedImage] =
     useState<ImagePicker.ImagePickerAsset | null>(null);
   const [isCreating, setIsCreating] = useState(false);
-  const [streamedReply, setStreamedReply] = useState("");
 
   const pickImage = async () => {
     try {
@@ -45,7 +44,6 @@ const CreateAConversationComponent = () => {
     if (!selectedImage || isCreating) return;
 
     setIsCreating(true);
-    setStreamedReply("");
     try {
       const cookie = await authClient.getCookie();
       const formData = new FormData();
@@ -75,11 +73,7 @@ const CreateAConversationComponent = () => {
         formData.append("image", new File(compressedImage.uri), "item.jpg");
       }
 
-      const projectId = await createConversationStream(
-        cookie,
-        formData,
-        (chunk) => setStreamedReply((reply) => reply + chunk),
-      );
+      const projectId = await createConversationRequest(cookie, formData);
 
       router.push({
         pathname: "/conversation/[id]",
@@ -180,11 +174,6 @@ const CreateAConversationComponent = () => {
             </>
           )}
         </Pressable>
-        {isCreating && (
-          <AppText style={styles.streamingReply}>
-            {streamedReply || "Analyzing the item and preparing advice..."}
-          </AppText>
-        )}
         <AppText style={styles.privacyNote}>
           Your photo helps us find the right recycling advice.
         </AppText>
@@ -328,11 +317,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     textAlign: "center",
-  },
-  streamingReply: {
-    color: "#526738",
-    fontSize: 14,
-    lineHeight: 21,
   },
   pressed: {
     opacity: 0.82,

@@ -1,8 +1,8 @@
 import {
+  continueConversationRequest,
   getConversations,
   type Conversation,
 } from "@/lib/functions";
-import { continueConversationStream } from "@/lib/conversation-stream";
 import {
   Alert,
   ActivityIndicator,
@@ -16,6 +16,7 @@ import Markdown from "react-native-markdown-display";
 import { authClient } from "@/lib/auth-client";
 import { useEffect, useState } from "react";
 import { AppText } from "../text";
+import { router } from "expo-router";
 
 const ConversationComponent = ({ id }: { id: string }) => {
   const [conversations, setConversations] = useState<Conversation | null>(null);
@@ -52,67 +53,18 @@ const ConversationComponent = ({ id }: { id: string }) => {
     const message = content.trim();
     if (!conversations?.conversationId || !message || isSending) return;
 
-    const localMessageId = `local-${Date.now()}`;
-    const assistantMessageId = `${localMessageId}-assistant`;
     setIsSending(true);
     try {
       const cookie = await authClient.getCookie();
-      setConversations((current) =>
-        current
-          ? {
-              ...current,
-              messages: [
-                ...current.messages,
-                { id: localMessageId, message, role: "user" },
-                { id: assistantMessageId, message: "", role: "system" },
-              ],
-            }
-          : current,
+      await continueConversationRequest(
+        cookie,
+        conversations.conversationId,
+        message,
       );
       setContent("");
-
-      try {
-        await continueConversationStream(
-          cookie,
-          conversations.conversationId,
-          message,
-          (chunk) => {
-            setConversations((current) =>
-              current
-                ? {
-                    ...current,
-                    messages: current.messages.map((item) =>
-                      item.id === assistantMessageId
-                        ? { ...item, message: item.message + chunk }
-                        : item,
-                    ),
-                  }
-                : current,
-            );
-          },
-        );
-      } catch (error) {
-        setConversations((current) =>
-          current
-            ? {
-                ...current,
-                messages: current.messages.filter(
-                  (item) =>
-                    item.id !== assistantMessageId &&
-                    item.id !== localMessageId,
-                ),
-              }
-            : current,
-        );
-        setContent(message);
-        throw error;
-      }
       setConversations(await getConversations(cookie, id));
     } catch (error) {
-      Alert.alert(
-        "Could not send message",
-        error instanceof Error ? error.message : "Please try again.",
-      );
+      router.reload();
     } finally {
       setIsSending(false);
     }

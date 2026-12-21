@@ -1,5 +1,4 @@
 import builtins
-import json
 import logging
 from functools import lru_cache
 from io import BytesIO
@@ -8,12 +7,9 @@ from pathlib import Path
 import keras
 import numpy as np
 from django.db import transaction
-from django.http import StreamingHttpResponse
 from . import models
-from rest_framework.decorators import api_view, renderer_classes
-from rest_framework.renderers import JSONRenderer
+from rest_framework.decorators import api_view
 from . import serializers
-from .renderers import ServerSentEventRenderer
 from user.models import User
 from cnn_ai.models import Image, Project
 from rest_framework.response import Response
@@ -22,39 +18,6 @@ import jwt
 from openai import OpenAI, OpenAIError
 
 logger = logging.getLogger(__name__)
-
-
-class OpenAIResponseError(Exception):
-    pass
-
-
-def _openai_reply_deltas(conversation):
-    messages = [
-        {
-            "role": "assistant" if message["role"] == "system" else message["role"],
-            "content": message["content"],
-        }
-        for message in conversation.thread.order_by("created_at", "pk").values(
-            "role", "content"
-        )
-    ]
-
-    with OpenAI(timeout=10000.0) as client:
-        stream = client.responses.create(
-            model="gpt-6-luna",
-            input=messages,
-            stream=True,
-        )
-        completed = False
-        for event in stream:
-            if event.type == "response.output_text.delta":
-                yield event.delta
-            elif event.type == "response.completed":
-                completed = True
-            elif event.type in {"error", "response.failed", "response.incomplete"}:
-                raise OpenAIResponseError
-        if not completed:
-            raise OpenAIResponseError
 
 
 def _openai_reply(conversation):
@@ -73,45 +36,9 @@ def _openai_reply(conversation):
             model="gpt-6-luna",
             input=messages,
             stream=False,
+            max_output_tokens=400
         )
     return response.output_text
-
-
-def _sse_message(data):
-    return f"data: {json.dumps(data)}\n\n"
-
-
-def _stream_openai_reply(conversation, project_id=None):
-    def events():
-        if project_id is not None:
-            yield _sse_message({"projectId": project_id})
-
-        reply_parts = []
-        try:
-            for delta in _openai_reply_deltas(conversation):
-                reply_parts.append(delta)
-                yield _sse_message({"content": delta})
-        except (OpenAIError, OpenAIResponseError):
-            logger.exception("OpenAI failed while streaming a conversation reply")
-            yield _sse_message(
-                {"error": "Could not generate an assistant response."}
-            )
-            return
-
-        models.Message.objects.create(
-            conversation=conversation,
-            role="system",
-            content="".join(reply_parts),
-        )
-        yield "data: [DONE]\n\n"
-
-    response = StreamingHttpResponse(
-        events(),
-        content_type="text/event-stream; charset=utf-8",
-    )
-    response["Cache-Control"] = "no-cache"
-    response["X-Accel-Buffering"] = "no"
-    return response
 
 
 WASTE_CLASSES = (
@@ -173,7 +100,6 @@ def parse_jwt(token: str):
 
 
 @api_view(["POST"])
-@renderer_classes([JSONRenderer, ServerSentEventRenderer])
 def create_conversation(request):
     user_jwt = request.headers.get("UserJWT")
     if not user_jwt:
@@ -215,9 +141,6 @@ def create_conversation(request):
             user=user,
         )
 
-    if request.accepted_media_type == "text/event-stream":
-        return _stream_openai_reply(conversation, project_id=str(project.id))
-
     try:
         reply = _openai_reply(conversation)
     except OpenAIError:
@@ -235,7 +158,6 @@ def create_conversation(request):
 
 
 @api_view(["POST"])
-@renderer_classes([JSONRenderer, ServerSentEventRenderer])
 def continue_conversation(request):
     user_jwt = request.headers.get("X-Jwt-Id")
     if not user_jwt:
@@ -265,9 +187,6 @@ def continue_conversation(request):
         role=clean_data.get("role"),
         content=clean_data.get("content"),
     )
-
-    if request.accepted_media_type == "text/event-stream":
-        return _stream_openai_reply(conversation)
 
     try:
         reply = _openai_reply(conversation)
