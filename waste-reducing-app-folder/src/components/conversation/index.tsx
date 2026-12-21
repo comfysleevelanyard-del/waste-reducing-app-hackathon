@@ -120,9 +120,18 @@ const ConversationComponent = ({ id }: { id: string }) => {
               ]}
             >
               {isUser ? (
-                <AppText style={styles.userText}>{item.message}</AppText>
+                <AppText
+                  android_hyphenationFrequency="full"
+                  lineBreakStrategyIOS="standard"
+                  style={styles.userText}
+                  textBreakStrategy="simple"
+                >
+                  {item.message}
+                </AppText>
               ) : (
-                <Markdown style={markdownStyles}>{item.message}</Markdown>
+                <View style={styles.markdownContent}>
+                  <Markdown style={markdownStyles}>{item.message}</Markdown>
+                </View>
               )}
             </View>
           );
@@ -160,14 +169,24 @@ const ConversationComponent = ({ id }: { id: string }) => {
 
 const markdownStyles = StyleSheet.create({
   body: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
     color: "#263312",
     fontSize: 16,
     lineHeight: 23,
   },
   text: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
     color: "#263312",
   },
   paragraph: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
+    flexWrap: "wrap",
     marginTop: 0,
     marginBottom: 8,
   },
@@ -202,15 +221,30 @@ const markdownStyles = StyleSheet.create({
     marginVertical: 2,
   },
   code_inline: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
+    color: "#263312",
+    backgroundColor: "#E2E9D5",
+  },
+  code_block: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
     color: "#263312",
     backgroundColor: "#E2E9D5",
   },
   fence: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
     color: "#263312",
     backgroundColor: "#E2E9D5",
     borderColor: "#D2DCC0",
   },
   blockquote: {
+    minWidth: 0,
+    maxWidth: "100%",
     backgroundColor: "#E2E9D5",
     borderColor: "#8AA174",
   },
@@ -218,6 +252,9 @@ const markdownStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: {
+    width: "100%",
+    minWidth: 0,
+    alignSelf: "stretch",
     padding: 16,
     gap: 16,
   },
@@ -228,10 +265,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#E8EDDF",
   },
   title: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
     color: "#263312",
     fontSize: 24,
   },
   messages: {
+    width: "100%",
+    minWidth: 0,
+    alignSelf: "stretch",
     gap: 12,
     paddingBottom: 24,
   },
@@ -271,10 +314,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   message: {
-    maxWidth: "85%",
+    minWidth: 0,
+    flexShrink: 1,
+    maxWidth: "90%",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 18,
+  },
+  markdownContent: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
+    alignSelf: "stretch",
   },
   aiMessage: {
     alignSelf: "flex-start",
@@ -292,6 +343,9 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   userText: {
+    minWidth: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
     color: "#FFFFFF",
     fontSize: 16,
     lineHeight: 23,

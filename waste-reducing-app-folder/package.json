@@ -7,8 +7,11 @@
     "@expo-google-fonts/itim": "^0.4.1",
     "@expo/ui": "~58.1.0",
     "@expo/vector-icons": "^15.1.1",
+    "@neondatabase/serverless": "^1.2.2",
+    "@prisma/adapter-neon": "^7.10.1",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@prisma/extension-accelerate": "^3.0.1",
     "@react-native-vector-icons/material-design-icons": "^14.0.0",
     "axios": "^1.22.0",
     "better-auth": "^1.7.29",
@@ -62,7 +65,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "postinstall": "prisma generate && (prisma skills sync || exit 0)"
+    "postinstall": "prisma generate && (prisma skills sync || exit 0)",
+    "deploy:prod": "expo export --platform web --clear && node scripts/patch-prisma-wasm.js && eas deploy --prod --environment production"
   },
   "private": true
 }
