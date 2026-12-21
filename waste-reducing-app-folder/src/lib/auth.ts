@@ -15,7 +15,8 @@ export const auth = betterAuth({
       ? [
           "exp://", // Trust any host of the exp:// scheme
           "exp://**", // Trust all Expo URLs (wildcard matching)
-          "exp://192.168.*.*:*/**", // Trust 192.168.x.x IP range with any port and path
+          "exp://192.168.*.*:*/**", // Trust 192.168.x.x IP range with any port and path,
+          "https://tacl.expo.app",
         ]
       : []),
   ],
